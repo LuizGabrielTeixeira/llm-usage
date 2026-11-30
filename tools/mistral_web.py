@@ -15,7 +15,8 @@ How it works (user-requested 2026-10-26, opt-in via the
      or stored anywhere. The temporary copy is deleted right after.
   3. The subscription page is server-side rendered (validated
      2026-10-26): its raw HTML contains the two monthly allowance blocks
-     ("Included API usage" and "Included Vibe Code usage") with the
+     ("Included API usage" and "Included Vibe & Studio usage", formerly
+     "Included Vibe Code usage") with the
      used/included EUR amounts.
   4. Prints ONE line of sanitized JSON on stdout (status + amounts).
      Nothing else ever leaves this process.
@@ -33,6 +34,7 @@ import json
 import os
 import re
 import sys
+from html import unescape
 from datetime import datetime, timezone
 
 _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -104,8 +106,13 @@ def parse_amount_pair(html, title):
 
 
 def parse_console(html):
+    # The server-rendered HTML may escape the ampersand as ``&amp;``.
+    html = unescape(html)
     api = parse_amount_pair(html, 'Included API usage')
-    vibe = parse_amount_pair(html, 'Included Vibe Code usage')
+    # Mistral renamed this allowance from Vibe Code to Vibe & Studio.
+    # Keep the previous label as a fallback for accounts still on old UI.
+    vibe = (parse_amount_pair(html, 'Included Vibe & Studio usage')
+            or parse_amount_pair(html, 'Included Vibe Code usage'))
     return api, vibe
 
 
