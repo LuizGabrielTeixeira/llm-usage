@@ -58,6 +58,34 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
             providersGroup.add(row);
         }
 
+        const antigravityGroup = new Adw.PreferencesGroup({
+            title: 'Antigravity',
+            description: 'The agy CLI manages its own Google sign-in session',
+        });
+        page.add(antigravityGroup);
+
+        const agyAutoRefreshRow = new Adw.SwitchRow({
+            title: 'Automatically refresh Antigravity',
+            subtitle: 'Runs agy in the background on startup and on the refresh interval',
+        });
+        settings.bind(
+            'antigravity-auto-refresh',
+            agyAutoRefreshRow,
+            'active',
+            Gio.SettingsBindFlags.DEFAULT
+        );
+        antigravityGroup.add(agyAutoRefreshRow);
+
+        const agyHint = new Gtk.Label({
+            label: 'Off by default to avoid an unexpected browser sign-in from a hidden process. To sign in, run `agy` in a visible terminal first; then use Refresh. This extension cannot extend or repair the agy session.',
+            xalign: 0,
+            css_classes: ['dim-label', 'caption'],
+            margin_start: 12,
+            margin_top: 4,
+            wrap: true,
+        });
+        antigravityGroup.add(agyHint);
+
         const panelProviderRow = new Adw.ComboRow({
             title: 'Panel Provider',
             subtitle: 'Which subscription the panel percentage reflects',

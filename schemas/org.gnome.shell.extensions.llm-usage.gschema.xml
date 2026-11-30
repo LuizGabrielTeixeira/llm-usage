@@ -51,6 +51,11 @@
       <summary>Antigravity provider enabled</summary>
       <description>Whether to monitor Google Antigravity via the agy CLI usage report</description>
     </key>
+    <key name="antigravity-auto-refresh" type="b">
+      <default>false</default>
+      <summary>Automatically refresh Antigravity</summary>
+      <description>Run agy in the background on startup and at the refresh interval. Disabled by default because agy may start browser sign-in when its session is unavailable.</description>
+    </key>
     <key name="provider-copilot-enabled" type="b">
       <default>true</default>
       <summary>Copilot provider enabled</summary>

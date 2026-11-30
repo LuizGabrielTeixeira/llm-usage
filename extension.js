@@ -17,6 +17,7 @@ import {
     STATUS,
     severity,
     colorRgb,
+    errorSnapshot,
     relativeReset,
     expiresIn,
     usedPercent,
@@ -244,8 +245,12 @@ const UsageIndicator = GObject.registerClass(
             this._createMenu();
             this._rebuildProviderSubmenu();
 
-            for (const id of this._enabledProviderIds())
-                this._snapshots.set(id, snapshot(id, STATUS.LOADING, {}));
+            for (const id of this._enabledProviderIds()) {
+                const initial = id === 'antigravity' && !this._autoRefreshAgy()
+                    ? this._agyDeferredSnapshot()
+                    : snapshot(id, STATUS.LOADING, {});
+                this._snapshots.set(id, initial);
+            }
 
             this._renderMenu();
             this._renderPanel();
@@ -279,6 +284,9 @@ const UsageIndicator = GObject.registerClass(
         _onSettingsChanged(key) {
             if (key === 'refresh-interval') {
                 this._restartTimer();
+            } else if (key === 'antigravity-auto-refresh') {
+                if (this._autoRefreshAgy())
+                    this._coordinator?.refreshProvider('antigravity');
             } else if (key === 'display-mode') {
                 this._updateDisplayMode();
             } else if (key === 'show-icon') {
@@ -300,7 +308,11 @@ const UsageIndicator = GObject.registerClass(
                 this._renderPanel();
                 this._updateFooterTime();
             } else if (key.startsWith('provider-')) {
-                this._coordinator?.setEnabled(this._enabledProviderIds());
+                const deferRefreshIds = this._autoRefreshAgy() ? [] : ['antigravity'];
+                this._coordinator?.setEnabled(this._enabledProviderIds(), {deferRefreshIds});
+                if (this._enabledProviderIds().includes('antigravity') &&
+                    !this._snapshots.has('antigravity') && !this._autoRefreshAgy())
+                    this._snapshots.set('antigravity', this._agyDeferredSnapshot());
                 this._rebuildProviderSubmenu();
                 this._renderMenu();
                 this._renderPanel();
@@ -325,6 +337,23 @@ const UsageIndicator = GObject.registerClass(
                     enabled.push(provider.id);
             }
             return enabled;
+        }
+
+        _autoRefreshAgy() {
+            try {
+                return this._settings.get_boolean('antigravity-auto-refresh');
+            } catch (e) {
+                return false;
+            }
+        }
+
+        _agyDeferredSnapshot() {
+            return errorSnapshot(
+                'antigravity',
+                STATUS.UNAVAILABLE,
+                'Automatic refresh is off',
+                'Run `agy` in a visible terminal to sign in, then click Refresh. Enable Antigravity auto-refresh in Settings to run it in the background.'
+            );
         }
 
         _favoriteProviderId() {
@@ -522,7 +551,7 @@ const UsageIndicator = GObject.registerClass(
                 reactive: true,
                 track_hover: true,
             });
-            refreshButton.connect('clicked', () => this._refreshAll());
+            refreshButton.connect('clicked', () => this._refreshAll({includeAntigravity: true}));
             footer.add_child(refreshButton);
             root.add_child(footer);
         }
@@ -852,6 +881,9 @@ const UsageIndicator = GObject.registerClass(
                 })),
                 onUpdate: (id, snap) => this._onSnapshot(id, snap),
             });
+            this._coordinator.setEnabled(this._enabledProviderIds(), {
+                deferRefreshIds: this._autoRefreshAgy() ? [] : ['antigravity'],
+            });
         }
 
         _destroySources() {
@@ -869,8 +901,12 @@ const UsageIndicator = GObject.registerClass(
             this._refreshAll();
         }
 
-        _refreshAll() {
-            this._coordinator?.refreshAll();
+        _refreshAll({includeAntigravity = false} = {}) {
+            for (const id of this._enabledProviderIds()) {
+                if (id === 'antigravity' && !includeAntigravity && !this._autoRefreshAgy())
+                    continue;
+                this._coordinator?.refreshProvider(id);
+            }
         }
 
         _startTimer() {

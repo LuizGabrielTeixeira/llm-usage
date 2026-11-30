@@ -22,6 +22,7 @@ EXPECTED_SCHEMA_KEYS = {
     'proxy-url',
     # multi-provider additions
     'provider-codex-enabled', 'provider-antigravity-enabled',
+    'antigravity-auto-refresh',
     'provider-copilot-enabled', 'provider-mistral-enabled',
     'provider-claude-enabled',
     'panel-provider',
@@ -58,6 +59,11 @@ class SchemaTests(unittest.TestCase):
     def test_provider_defaults_enabled(self):
         for provider in ('codex', 'antigravity', 'copilot', 'mistral', 'claude'):
             self.assertEqual(self._default(f'provider-{provider}-enabled'), 'true')
+
+    def test_antigravity_auto_refresh_is_opt_in(self):
+        self.assertEqual(self._default('antigravity-auto-refresh'), 'false')
+        description = self.keys['antigravity-auto-refresh'].find('description').text.lower()
+        self.assertIn('browser sign-in', description)
 
     def test_panel_provider_default_codex(self):
         self.assertEqual(self._default('panel-provider'), "'codex'")
@@ -516,6 +522,16 @@ class ResetNotificationWiringTests(unittest.TestCase):
 
     def test_notifier_module_exists(self):
         self.assertTrue((ROOT / 'lib' / 'resetNotifications.js').exists())
+
+
+class AntigravityRefreshTests(unittest.TestCase):
+    def test_auto_refresh_is_configurable_and_manual_refresh_remains_available(self):
+        source = (ROOT / 'extension.js').read_text()
+        prefs = (ROOT / 'prefs.js').read_text()
+        self.assertIn("'antigravity-auto-refresh'", prefs)
+        self.assertIn('_autoRefreshAgy()', source)
+        self.assertIn('includeAntigravity: true', source)
+        self.assertIn("!includeAntigravity && !this._autoRefreshAgy()", source)
 
 
 if __name__ == '__main__':

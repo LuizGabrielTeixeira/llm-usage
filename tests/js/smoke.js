@@ -129,5 +129,25 @@ const loop = new GLib.MainLoop(null, false);
     c.destroy();
 }
 
+// --- 5) selected providers can be enabled without starting a subprocess -------
+{
+    let calls = 0;
+    const c = new ProviderCoordinator({
+        sources: [{id: 'agy', source: {
+            refresh: cb => {
+                calls += 1;
+                cb({providerId: 'agy', status: 'ok'});
+            },
+        }}],
+        onUpdate: () => {},
+    });
+    c.setEnabled([]);
+    c.setEnabled(['agy'], {deferRefreshIds: ['agy']});
+    check('deferred provider remains enabled without launching', c.isEnabled('agy') && calls === 0);
+    c.refreshProvider('agy');
+    check('deferred provider can be refreshed explicitly', calls === 1);
+    c.destroy();
+}
+
 console.log(`JS-SMOKE: ${passed}/${passed + failed} passed`);
 System.exit(failed > 0 ? 1 : 0);

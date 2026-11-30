@@ -36,6 +36,8 @@ Click the panel indicator for the full breakdown, scroll the mouse wheel over it
 
 Codex, Antigravity and Copilot are read-only public/user endpoints; nothing is ever posted anywhere.
 
+Antigravity auto-refresh is off by default: `agy` may start browser-based sign-in when its own session is missing, and this extension runs it without a visible terminal. Sign in by running `agy` in a terminal, then click **Refresh** in the extension. Turn on **Automatically refresh Antigravity** in Settings only after confirming the CLI session persists. The extension reads the CLI's session but cannot extend its lifetime or repair the CLI's credential storage.
+
 ### The Mistral & Claude Firefox option (why it is opt-in)
 
 Mistral's official usage API (Admin API) is **Enterprise-only** — a Pro Student key (or any standard API key) cannot read usage, and the numbers only exist in the web console. Similarly, for Claude users who sign in via Firefox at `claude.ai` rather than the Claude Code CLI (`~/.claude/.credentials.json`), usage is only exposed on the web session endpoint. This extension handles both cleanly in an opt-in way:
