@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-
 set -euo pipefail
-
-repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-target_dir="$HOME/.local/share/gnome-shell/extensions/llm-usage@LuizGabrielTeixeira"
-
-if [ "$repo_dir" = "$target_dir" ]; then
-	echo "Refusing to deploy from the installed extension directory"
-	exit 1
+cd -- "$(dirname -- "$0")"
+extensions_dir="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions"
+if [[ "$PWD" -ef "$extensions_dir/llm-usage@LuizGabrielTeixeira" ]]; then
+    echo "Run install from a separate checkout." >&2
+    exit 1
 fi
-
-rm -rf "$target_dir"
-cp -r "$repo_dir" "$target_dir"
-cd "$target_dir/schemas"
-glib-compile-schemas .
-gnome-session-quit --no-prompt
+# GNOME moves the unpacked bundle from its cache into the extensions directory.
+# Keep both on the same filesystem, including for custom XDG_DATA_HOME setups.
+mkdir -p -- "$extensions_dir"
+build=$(mktemp -d -- "$extensions_dir/.llm-usage-install.XXXXXX")
+trap 'rm -rf -- "$build"' EXIT
+./pack "$build"
+XDG_CACHE_HOME="$build/cache" gnome-extensions install --force "$build"/*.shell-extension.zip
+echo "Installed LLM Usage. At your next GNOME login, enable it in Extensions."

@@ -4,3 +4,7 @@ __pycache__/
 /.codex
 /.direnv
 /private/
+/dist/
+*.shell-extension.zip
+.env
+.env.*

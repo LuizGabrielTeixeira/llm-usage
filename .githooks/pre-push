@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Scan exactly the history that this push introduces. New refs get a full scan.
+set -euo pipefail
+scanner=$(command -v gitleaks || git rev-parse --git-path tools/gitleaks)
+while read -r local_ref local_oid remote_ref remote_oid; do
+    [[ "$local_oid" =~ ^0+$ ]] && continue
+    range="$local_oid"
+    if [[ ! "$remote_oid" =~ ^0+$ ]] && git cat-file -e "$remote_oid^{commit}" 2>/dev/null; then
+        range="$remote_oid..$local_oid"
+    fi
+    if [[ ! -x "$scanner" ]]; then
+        echo 'Install Gitleaks v8 before pushing.' >&2
+        exit 1
+    fi
+    # Inspect names before the credential scan. Do not print matching paths.
+    while IFS= read -r -d '' path; do
+        case "/$path" in
+            */private/*|*/.env|*/.env.*|*/auth.json|*/.credentials.json|*/cookies.sqlite*|*/settings.json|*/settings.json.bak*|*.pem|*.key|*.shell-extension.zip)
+                echo 'Push stopped: private configuration or build output in commit history.' >&2
+                exit 1 ;;
+        esac
+    done < <(git log --format= --name-only --no-renames --diff-filter=AMT -z "$range")
+    "$scanner" detect --source . --log-opts="$range" --redact --no-banner
+done
