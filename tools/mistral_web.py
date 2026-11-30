@@ -41,7 +41,7 @@ _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
-from firefox_cookies import firefox_profile_roots, iter_profile_cookies  # noqa: E402
+from firefox_cookies import ProfileReadError, firefox_profile_roots, iter_profile_cookies  # noqa: E402
 
 SUBSCRIPTION_URL = 'https://admin.mistral.ai/subscription'
 USER_AGENT = ('Mozilla/5.0 (X11; Linux x86_64; rv:132.0) '
@@ -204,4 +204,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except ProfileReadError:
+        emit({'status': 'error', 'reason': 'browser profile could not be read'})

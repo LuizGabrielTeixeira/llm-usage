@@ -456,7 +456,7 @@ const UsageIndicator = GObject.registerClass(
                 y_align: Clutter.ActorAlign.CENTER,
             });
             this._title = new St.Label({
-                text: 'Codex Usage',
+                text: 'LLM Usage',
                 style_class: 'codex-title',
             });
             this._subtitle = new St.Label({
@@ -982,6 +982,8 @@ const UsageIndicator = GObject.registerClass(
                 GLib.source_remove(this._countdownTimer);
                 this._countdownTimer = null;
             }
+            for (const source of this._traySources?.values() ?? [])
+                source.destroy();
             this.menu.disconnectObject(this);
             this._destroySources();
             if (this._settingsChangedId) {

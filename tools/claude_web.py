@@ -28,7 +28,7 @@ _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
-from firefox_cookies import iter_profile_cookies  # noqa: E402
+from firefox_cookies import ProfileReadError, iter_profile_cookies  # noqa: E402
 
 BASE_URL = 'https://claude.ai'
 ORGS_URL = f'{BASE_URL}/api/organizations'
@@ -364,4 +364,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except ProfileReadError:
+        emit({'status': 'error', 'reason': 'browser profile could not be read'})

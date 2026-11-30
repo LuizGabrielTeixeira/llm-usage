@@ -108,16 +108,26 @@ def read_cookies_from_profile(profile_dir, where_sql, params=(), prefix='llm-usa
                 seen_names.add(name)
                 deduped.append((name, value))
         return deduped
-    except Exception:
-        return []
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 def iter_profile_cookies(where_sql, params=(), prefix='llm-usage-', roots=None):
     """Yield non-empty deduplicated cookie lists across browser profile roots."""
+    failed = False
     for root in (roots if roots is not None else firefox_profile_roots()):
         for profile_dir in ordered_profile_dirs(root):
-            rows = read_cookies_from_profile(profile_dir, where_sql, params, prefix=prefix)
+            try:
+                rows = read_cookies_from_profile(profile_dir, where_sql, params, prefix=prefix)
+            except (OSError, sqlite3.Error):
+                failed = True
+                continue
             if rows:
                 yield rows
+
+    if failed:
+        raise ProfileReadError()
+
+
+class ProfileReadError(Exception):
+    """At least one candidate profile could not be read."""

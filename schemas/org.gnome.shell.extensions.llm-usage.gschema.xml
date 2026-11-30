@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<schemalist gettext-domain="llm-usage">
+<schemalist>
   <schema id="org.gnome.shell.extensions.llm-usage" path="/org/gnome/shell/extensions/llm-usage/">
     <key name="refresh-interval" type="i">
       <default>300</default>

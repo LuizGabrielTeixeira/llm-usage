@@ -18,6 +18,8 @@
         {
           default = pkgs.mkShell {
             buildInputs = with pkgs; [
+              gjs
+              python3
               glib.dev
             ];
           };
