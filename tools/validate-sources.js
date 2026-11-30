@@ -15,11 +15,7 @@ import GLib from 'gi://GLib';
 import System from 'system';
 
 import {ProviderCoordinator} from '../lib/coordinator.js';
-import {CodexSource} from '../lib/codexSource.js';
-import {AgySource} from '../lib/agySource.js';
-import {CopilotSource} from '../lib/copilotSource.js';
-import {MistralSource} from '../lib/mistralSource.js';
-import {ClaudeSource} from '../lib/claudeSource.js';
+import {sourcesForRefresh} from './standalone.js';
 
 function describeSnapshot(snap) {
     const lines = [`  status: ${snap.status}`];
@@ -46,26 +42,11 @@ function describeSnapshot(snap) {
 
 const loop = new GLib.MainLoop(null, false);
 
-const settingsStub = {
-    get_boolean(key) {
-        return key === 'mistral-firefox-enabled' || key === 'claude-firefox-enabled';
-    },
-    get_double(_key) {
-        return 0;
-    },
-    get_string(_key) {
-        return '';
-    },
-};
-
-const sources = [
-    {id: 'codex', source: new CodexSource({proxyUrl: ''})},
-    {id: 'antigravity', source: new AgySource()},
-    {id: 'copilot', source: new CopilotSource({proxyUrl: ''})},
-    {id: 'mistral', source: new MistralSource({settings: settingsStub, extensionPath: '.'})},
-    {id: 'claude', source: new ClaudeSource({proxyUrl: '', settings: settingsStub, extensionPath: '.'})},
-];
-
+const sources = sourcesForRefresh();
+if (!sources.length) {
+    print('All providers are disabled.');
+    System.exit(0);
+}
 const pending = new Set(sources.map(({id}) => id));
 
 const timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 120, () => {
@@ -89,7 +70,8 @@ const coordinator = new ProviderCoordinator({
 });
 
 coordinator.refreshAll();
-loop.run();
+if (pending.size)
+    loop.run();
 
 coordinator.destroy();
 for (const {source} of sources)

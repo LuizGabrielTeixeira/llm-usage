@@ -55,7 +55,7 @@ Supported for the automatic fetch: native/Flatpak/Snap Firefox, Zen and LibreWol
 - **No credentials are ever stored.** Codex, Claude OAuth, and Copilot tokens are read from the CLIs you already trust (`~/.codex/auth.json`, `~/.claude/.credentials.json`, `gh auth token`) and used in memory for a single request.
 - **Firefox session cookies** (Mistral and Claude opt-in) live in memory for one request and are then discarded; the temporary copy of `cookies.sqlite` is `chmod 0600`, in a private temp dir, deleted immediately after reading (see above).
 - **GSettings contains no secrets** — UI preferences, opt-in toggles, and reset-notification baselines (reset dates, percentages and delivery markers). No monetary or request amounts are stored.
-- Nothing is telemetry'd, uploaded, or shared. The extension makes no requests other than the usage endpoints listed in the table above.
+- The GNOME indicator sends usage requests to the configured providers. The optional T3 bridge also makes normalized quota information available through a local HTTP endpoint.
 - Errors are honest and actionable: signed out, quota page changed, provider disabled — each with advice on how to fix it.
 
 ## Requirements
@@ -66,30 +66,29 @@ Supported for the automatic fetch: native/Flatpak/Snap Firefox, Zen and LibreWol
 
 ## Install
 
-⚠️ GNOME Shell only loads extension code at session start — installing requires **logging out** once.
+Run `./install` from the checkout. It builds a ZIP and installs it for the current user with `gnome-extensions install --force`. At your next GNOME login, enable **LLM Usage** in Extensions. You choose when to end the current session.
 
-### With the script
+To build the distributable on its own, run `./pack`. The ZIP appears in `dist/`. The build stages the runtime modules, provider icons, browser helpers, schema and license. Repository metadata, screenshots, tests, private files and the optional T3 bridge stay outside the ZIP.
 
-```bash
-./install
-```
+## Use your subscriptions in T3 Code (optional)
 
-This copies the extension to `~/.local/share/gnome-shell/extensions/llm-usage@LuizGabrielTeixeira/`, compiles the schemas and logs you out.
+The bridge lets **T3 Code’s Limits view** display the same subscription windows as the GNOME indicator. Use it when you want Codex, Antigravity, GitHub Copilot, Mistral and Claude quotas in one HTTP source. It runs under your desktop user on the machine hosting the T3 backend and works while the panel is inactive.
 
-### Manually
+1. From this checkout, compile the settings schema and start the bridge:
 
-```bash
-cp -r . ~/.local/share/gnome-shell/extensions/llm-usage@LuizGabrielTeixeira
-cd ~/.local/share/gnome-shell/extensions/llm-usage@LuizGabrielTeixeira/schemas
-glib-compile-schemas .
-# then log out and back in
-```
+   ```bash
+   glib-compile-schemas --strict schemas
+   gjs -m contrib/t3/bridge.js
+   ```
 
-On **X11** you can avoid the logout: after copying, press `Alt+F2`, type `r`, press Enter (restarts the Shell in place). Not available on Wayland.
+2. In T3 Code’s usage limit source settings, add an **HTTP** source named **LLM Usage**. Set its URL to `http://127.0.0.1:3765/quota` and enable it. T3 reads the version 1 JSON response from that address. Use the numeric loopback address exactly as shown.
+3. Open **Limits** in T3 Code. Each available provider has its own entry. Amounts and request counts appear in the window labels. An unavailable provider is omitted. An unused allowance with a reported total remains visible.
 
-Enable it in the **Extensions** app (or `gnome-extensions enable llm-usage@LuizGabrielTeixeira`).
+The HTTP service reads the extension’s provider switches, Firefox permissions, proxy and model-specific limit setting. Browser access for Mistral and Claude requires the corresponding **Fetch from Firefox session** switch. To include Antigravity in background polls, sign in with `agy` and enable **Automatically refresh Antigravity** in the extension. The service picks up changes during use.
 
-> **Migrating from codex-usage?** This is a different UUID (`llm-usage@LuizGabrielTeixeira`), so both can coexist — just disable/remove the old one and re-set your preferences once (the schema path is new).
+`GET /quota` serves account labels, quota windows, percentages and known reset times. `GET /health` reports refresh state and the number of available accounts. The default refresh interval is about 90 seconds (`--ttl SECONDS`). Use `--port PORT` to change the listener and update the URL in T3. The endpoint is readable by local processes. Keep it on loopback. Ctrl+C stops the foreground service.
+
+For a one-time read in the terminal, run `gjs -m contrib/t3/bridge.js --json`. Like clicking **Refresh**, this also queries Antigravity when the provider is enabled. To run at login, see the [user service instructions](contrib/t3/README.md).
 
 ## Uninstall
 
@@ -103,10 +102,15 @@ rm -rf ~/.local/share/gnome-shell/extensions/llm-usage@LuizGabrielTeixeira
 ```bash
 python3 -m unittest discover -s tests -v   # full suite (JS contract + smoke suites run via gjs)
 gjs -m tests/js/run.js                     # contract/normalization suite
+glib-compile-schemas --strict schemas      # for tools outside GNOME Shell
 gjs -m tools/validate-sources.js           # real one-shot fetch of all enabled providers, sanitized output
 ```
 
 `validate-sources.js` exercises the exact same coordinator path the Shell uses. It prints statuses and percentages only — never tokens or cookies.
+
+## Check changes before pushing
+
+Install Gitleaks v8, then run `git config --local core.hooksPath .githooks` in your clone. The pre-push hook checks the outgoing commit history for common credential patterns, browser databases, private configuration and generated bundles. Findings are redacted. Review the diff and any new images or binary files as well.
 
 ## Icons
 
