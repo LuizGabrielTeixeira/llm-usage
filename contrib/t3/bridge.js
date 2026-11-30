@@ -14,6 +14,10 @@
  *
  * Selectors, money and request counts have no field in T3's contract, so they
  * travel inside the window label: "Premium Interactions · 8/200 requests".
+ *
+ * Antigravity follows the session T3 already keeps (contrib/t3/session.js). A
+ * provider that cannot be measured is served from its last good reading, with
+ * the age in the account heading, instead of vanishing from the panel.
  */
 import GLib from 'gi://GLib';
 import GLibUnix from 'gi://GLibUnix';
@@ -21,12 +25,23 @@ import Soup from 'gi://Soup';
 import System from 'system';
 
 import {ProviderCoordinator} from '../../lib/coordinator.js';
+import {STATUS} from '../../lib/contract.js';
 import {settings, sourcesForRefresh} from '../../tools/standalone.js';
+import {
+    SESSION,
+    antigravityCachePath,
+    antigravityPolicy,
+    agedAccountLabel,
+    readAntigravitySession,
+} from './session.js';
 
 const DEFAULT_PORT = 3765;
 const DEFAULT_TTL_SECONDS = 90;
 /* T3 Code aborts a quota read after 10s; stay well inside that. */
 const HOLD_BEFORE_DATA_SECONDS = 8;
+/* Antigravity windows last five hours and a week: a five-minute floor removes
+ * three spawns out of four without any visible difference in the panel. */
+const ANTIGRAVITY_MIN_INTERVAL_MS = 300 * 1000;
 
 /* ---------------------------------------------------------------- */
 /* contract                                                         */
@@ -163,6 +178,10 @@ class Store {
         this._background = background;
         this._sources = [];
         this._snapshots = new Map();
+        this._lastGood = new Map(); // id -> {snap, at}: last reading worth serving
+        this._lastAttemptAt = new Map();
+        this._states = new Map(); // id -> {state, reason}, for /health and one log line
+        this._session = {state: SESSION.UNKNOWN, detail: 'not read'};
         this._pending = new Set();
         this._waiters = [];
         this._checkedAt = 0;
@@ -185,10 +204,11 @@ class Store {
             return;
 
         this._releaseSources();
-        this._sources = sourcesForRefresh({background: this._background});
+        if (this._background)
+            this._session = readAntigravitySession({path: antigravityCachePath()});
+        this._sources = sourcesForRefresh({include: id => this._include(id)});
         this._pending = new Set(this._sources.map(({id}) => id));
         if (!this._pending.size) {
-            this._snapshots.clear();
             this._settle();
             return;
         }
@@ -197,11 +217,59 @@ class Store {
             onUpdate: (id, snap) => {
                 this._snapshots.set(id, snap);
                 this._pending.delete(id);
+                if (snap?.status === STATUS.OK)
+                    this._lastGood.set(id, {snap, at: Date.now()});
+                this._noteState(id, snap);
                 if (!this.isRefreshing)
                     this._settle();
             },
         });
         this._coordinator.refreshAll();
+    }
+
+    /**
+     * Antigravity is the only provider whose background poll needs a decision:
+     * it spawns a CLI that may open a browser when there is no session. T3's
+     * cache answers that question better than a switch, so it wins when known.
+     */
+    _include(id) {
+        if (!this._background || id !== 'antigravity')
+            return true;
+
+        const policy = antigravityPolicy({
+            session: this._session,
+            autoRefresh: settings.get_boolean('antigravity-auto-refresh'),
+        });
+        if (!policy.include) {
+            this._setState('antigravity', 'skipped', policy.reason);
+            return false;
+        }
+
+        const last = this._lastAttemptAt.get('antigravity') ?? 0;
+        if (this._lastGood.has('antigravity') &&
+            Date.now() - last < ANTIGRAVITY_MIN_INTERVAL_MS) {
+            this._setState('antigravity', 'cached', 'min-interval');
+            return false;
+        }
+
+        this._lastAttemptAt.set('antigravity', Date.now());
+        return true;
+    }
+
+    _setState(id, state, reason = null) {
+        const previous = this._states.get(id);
+        this._states.set(id, {state, reason});
+        if (previous && previous.state === state && previous.reason === reason)
+            return;
+        printerr(`t3-usage-bridge: ${id} ${state}${reason ? ` (${reason})` : ''}`);
+    }
+
+    _noteState(id, snap) {
+        if (!snap || snap.status === STATUS.OK) {
+            this._states.set(id, {state: 'ok', reason: null});
+            return;
+        }
+        this._setState(id, snap.status, snap.error?.message ?? null);
     }
 
     _settle() {
@@ -224,11 +292,48 @@ class Store {
     payload() {
         const accounts = [];
         for (const provider of PROVIDERS) {
-            const account = toAccount(provider, this._snapshots.get(provider.id));
+            if (!this._providerEnabled(provider.id))
+                continue;
+            const account = this._accountFor(provider);
             if (account)
                 accounts.push(account);
         }
         return {version: 1, accounts};
+    }
+
+    _providerEnabled(id) {
+        try {
+            return settings.get_boolean(`provider-${id}-enabled`);
+        } catch (e) {
+            return true;
+        }
+    }
+
+    /**
+     * A provider T3 cannot show would otherwise disappear without a trace when
+     * its session, network or CLI fails. Its last good reading is better than
+     * nothing as long as the heading says how old it is; past an hour the
+     * numbers stop describing the current window and the account goes away.
+     */
+    _accountFor(provider) {
+        const snap = this._snapshots.get(provider.id);
+        const good = this._lastGood.get(provider.id) ?? null;
+        const fresh = snap?.status === STATUS.OK ? {snap, at: Date.now()} : null;
+        const chosen = fresh ?? good;
+        if (!chosen)
+            return null;
+
+        const ageSeconds = Math.max(0, (Date.now() - chosen.at) / 1000);
+        const aged = agedAccountLabel(provider.label, fresh ? 0 : ageSeconds);
+        if (!aged.keep) {
+            this._setState(provider.id, 'dropped', 'older than an hour');
+            return null;
+        }
+
+        const account = toAccount(provider, chosen.snap);
+        if (!account)
+            return null;
+        return {...account, label: aged.label};
     }
 
     health() {
@@ -237,7 +342,24 @@ class Store {
             refreshing: this.isRefreshing,
             pending: [...this._pending],
             accounts: this.payload().accounts.length,
+            providers: this._providerHealth(),
         };
+    }
+
+    /** Why a provider is missing or old, without exposing any payload. */
+    _providerHealth() {
+        const now = Date.now();
+        const providers = {};
+        for (const {id} of PROVIDERS) {
+            const state = this._states.get(id) ?? {state: 'unknown', reason: null};
+            const good = this._lastGood.get(id);
+            providers[id] = {
+                state: state.state,
+                reason: state.reason,
+                ageSeconds: good ? Math.round((now - good.at) / 1000) : null,
+            };
+        }
+        return providers;
     }
 
     invalidate() {

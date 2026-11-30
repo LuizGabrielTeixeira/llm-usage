@@ -17,14 +17,18 @@ if (!schema || !schema.has_key('antigravity-auto-refresh'))
     throw new Error('Compile the checkout schema with glib-compile-schemas schemas');
 export const settings = new Gio.Settings({settings_schema: schema});
 
-export function sourcesForRefresh({background = false} = {}) {
+/**
+ * Builds the sources for the enabled providers. `include` lets a caller with
+ * extra knowledge skip one without disabling it: the T3 bridge knows whether
+ * Antigravity has a live session, this module cannot.
+ */
+export function sourcesForRefresh({include = () => true} = {}) {
     const proxyUrl = settings.get_string('proxy-url').trim();
     const options = {proxyUrl, settings, extensionPath};
     const types = {codex: CodexSource, antigravity: AgySource, copilot: CopilotSource,
         mistral: MistralSource, claude: ClaudeSource};
     return Object.entries(types)
         .filter(([id]) => settings.get_boolean(`provider-${id}-enabled`))
-        .filter(([id]) => id !== 'antigravity' || !background ||
-            settings.get_boolean('antigravity-auto-refresh'))
+        .filter(([id]) => include(id))
         .map(([id, Source]) => ({id, source: new Source(options)}));
 }

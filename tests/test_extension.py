@@ -147,6 +147,7 @@ class ModuleResolutionTests(unittest.TestCase):
         + sorted((ROOT / 'lib').glob('*.js'))
         + sorted((ROOT / 'tests' / 'js').glob('*.js'))
         + sorted((ROOT / 'tools').glob('*.js'))
+        + sorted((ROOT / 'contrib' / 't3').glob('*.js'))
     )
 
     def test_relative_imports_resolve(self):
@@ -229,6 +230,20 @@ class JsContractTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0,
                          f'js claude-source tests failed:\n{combined}')
         self.assertIn('JS-CLAUDE-SOURCE-TESTS:', combined)
+        self.assertIn('passed', combined)
+
+    def test_t3_session_suite_passes(self):
+        binary = shutil.which('gjs')
+        if binary is None:
+            self.skipTest('gjs not available')
+        result = subprocess.run(
+            [binary, '-m', 'tests/js/t3-session.js'],
+            cwd=ROOT, capture_output=True, text=True, timeout=60,
+        )
+        combined = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0,
+                         f'js t3 session tests failed:\n{combined}')
+        self.assertIn('JS-T3-SESSION-TESTS:', combined)
         self.assertIn('passed', combined)
 
 

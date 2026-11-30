@@ -21,4 +21,6 @@ First run the foreground setup in the [project README](../../README.md#use-your-
 
 3. Run `systemctl --user enable --now t3-usage-bridge.service` and check `curl --fail http://127.0.0.1:3765/health`. Use the HTTP source URL ending in `/quota` in T3. After updating the checkout, recompile the schema and restart the service.
 
+The service follows the Antigravity session T3 already keeps: it polls `agy` while T3 reports the provider as authenticated, and it stays away from the CLI when T3 reports it as signed out. If T3 runs with a non-default data directory, add `Environment="T3CODE_HOME=/path/to/t3"` to the unit so that decision keeps working.
+
 To remove the integration, remove the HTTP source in T3, run `systemctl --user disable --now t3-usage-bridge.service`, delete the unit file you created and run `systemctl --user daemon-reload`.

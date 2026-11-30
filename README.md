@@ -84,9 +84,13 @@ The bridge lets **T3 Code’s Limits view** display the same subscription window
 2. In T3 Code’s usage limit source settings, add an **HTTP** source named **LLM Usage**. Set its URL to `http://127.0.0.1:3765/quota` and enable it. T3 reads the version 1 JSON response from that address. Use the numeric loopback address exactly as shown.
 3. Open **Limits** in T3 Code. Each available provider has its own entry. Amounts and request counts appear in the window labels. An unavailable provider is omitted. An unused allowance with a reported total remains visible.
 
-The HTTP service reads the extension’s provider switches, Firefox permissions, proxy and model-specific limit setting. Browser access for Mistral and Claude requires the corresponding **Fetch from Firefox session** switch. To include Antigravity in background polls, sign in with `agy` and enable **Automatically refresh Antigravity** in the extension. The service picks up changes during use.
+The HTTP service reads the extension’s provider switches, Firefox permissions, proxy and model-specific limit setting. Browser access for Mistral and Claude requires the corresponding **Fetch from Firefox session** switch.
 
-`GET /quota` serves account labels, quota windows, percentages and known reset times. `GET /health` reports refresh state and the number of available accounts. The default refresh interval is about 90 seconds (`--ttl SECONDS`). Use `--port PORT` to change the listener and update the URL in T3. The endpoint is readable by local processes. Keep it on loopback. Ctrl+C stops the foreground service.
+Antigravity needs no extra switch here. The `agy` CLI and T3 Code share one Google session, so when T3 has the provider authenticated the bridge polls it with that same session — there is nothing left to connect. The bridge only falls back to **Automatically refresh Antigravity** when T3 has no cache at all (the app is not installed, or Antigravity was never used there), and it never runs `agy` when T3 reports the provider as signed out, because a print-mode run could open a browser to sign in.
+
+A provider that cannot be read keeps its last good reading for up to an hour, with the age in the account heading (`Antigravity · 12 min ago`). Past that the block goes away, since numbers from another window would mislead. `GET /health` reports per provider the state, the reason and the age of the last good reading.
+
+`GET /quota` serves account labels, quota windows, percentages and known reset times. The default refresh interval is about 90 seconds (`--ttl SECONDS`); Antigravity is polled at most once every five minutes, as its windows last hours. Use `--port PORT` to change the listener and update the URL in T3. The endpoint is readable by local processes. Keep it on loopback. Ctrl+C stops the foreground service.
 
 For a one-time read in the terminal, run `gjs -m contrib/t3/bridge.js --json`. Like clicking **Refresh**, this also queries Antigravity when the provider is enabled. To run at login, see the [user service instructions](contrib/t3/README.md).
 
