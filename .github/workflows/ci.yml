@@ -14,20 +14,21 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out the repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 
       - name: Install the interpreters the suite needs
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gjs libglib2.0-bin python3
+          sudo apt-get install -y --no-install-recommends gjs gir1.2-soup-3.0 libglib2.0-bin python3
 
       - name: Refuse to run a suite that would silently skip
         run: |
           command -v gjs
           command -v glib-compile-schemas
           command -v python3
+          ls /usr/lib/*/girepository-1.0/Soup-3.0.typelib
 
       - name: Compile the settings schema
         run: glib-compile-schemas --strict schemas
@@ -45,7 +46,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out the repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 
