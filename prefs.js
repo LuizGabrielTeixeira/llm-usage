@@ -2,27 +2,27 @@ import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 import Gio from 'gi://Gio';
 
-import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 export default class CodexUsagePreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
 
         const page = new Adw.PreferencesPage({
-            title: 'LLM Usage Settings',
+            title: _('LLM Usage Settings'),
             icon_name: 'preferences-system-symbolic',
         });
         window.add(page);
 
         const generalGroup = new Adw.PreferencesGroup({
-            title: 'General',
-            description: 'AI subscription usage monitor (Codex, Antigravity, Copilot, Mistral, Claude)',
+            title: _('General'),
+            description: _('AI subscription usage monitor (Codex, Antigravity, Copilot, Mistral, Claude)'),
         });
         page.add(generalGroup);
 
         const refreshRow = new Adw.SpinRow({
-            title: 'Refresh Interval',
-            subtitle: 'How often to refresh usage data (in seconds)',
+            title: _('Refresh Interval'),
+            subtitle: _('How often to refresh usage data (in seconds)'),
             adjustment: new Gtk.Adjustment({
                 lower: 10,
                 upper: 600,
@@ -40,8 +40,8 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         generalGroup.add(refreshRow);
 
         const providersGroup = new Adw.PreferencesGroup({
-            title: 'Providers',
-            description: 'Choose which subscriptions are monitored and which one drives the panel',
+            title: _('Providers'),
+            description: _('Choose which subscriptions are monitored and which one drives the panel'),
         });
         page.add(providersGroup);
 
@@ -59,14 +59,14 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         }
 
         const antigravityGroup = new Adw.PreferencesGroup({
-            title: 'Antigravity',
-            description: 'The agy CLI manages its own Google sign-in session',
+            title: _('Antigravity'),
+            description: _('The agy CLI manages its own Google sign-in session'),
         });
         page.add(antigravityGroup);
 
         const agyAutoRefreshRow = new Adw.SwitchRow({
-            title: 'Automatically refresh Antigravity',
-            subtitle: 'Runs agy in the background on startup and on the refresh interval',
+            title: _('Automatically refresh Antigravity'),
+            subtitle: _('Runs agy in the background on startup and on the refresh interval'),
         });
         settings.bind(
             'antigravity-auto-refresh',
@@ -77,7 +77,7 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         antigravityGroup.add(agyAutoRefreshRow);
 
         const agyHint = new Gtk.Label({
-            label: 'Off by default to avoid an unexpected browser sign-in from a hidden process. To sign in, run `agy` in a visible terminal first; then use Refresh. This extension cannot extend or repair the agy session.',
+            label: _('Off by default to avoid an unexpected browser sign-in from a hidden process. To sign in, run `agy` in a visible terminal first; then use Refresh. This extension cannot extend or repair the agy session.'),
             xalign: 0,
             css_classes: ['dim-label', 'caption'],
             margin_start: 12,
@@ -87,8 +87,8 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         antigravityGroup.add(agyHint);
 
         const panelProviderRow = new Adw.ComboRow({
-            title: 'Panel Provider',
-            subtitle: 'Which subscription the panel percentage reflects',
+            title: _('Panel Provider'),
+            subtitle: _('Which subscription the panel percentage reflects'),
         });
         const providers = ['codex', 'antigravity', 'copilot', 'mistral', 'claude'];
         const panelProviderModel = new Gtk.StringList();
@@ -109,14 +109,14 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         providersGroup.add(panelProviderRow);
 
         const displayGroup = new Adw.PreferencesGroup({
-            title: 'Panel Display',
-            description: 'Configure how usage is shown in the top panel',
+            title: _('Panel Display'),
+            description: _('Configure how usage is shown in the top panel'),
         });
         page.add(displayGroup);
 
         const displayModeRow = new Adw.ComboRow({
-            title: 'Display Mode',
-            subtitle: 'Show a ring or bar, a percentage, or combine them',
+            title: _('Display Mode'),
+            subtitle: _('Show a ring or bar, a percentage, or combine them'),
         });
 
         const displayModeModel = new Gtk.StringList();
@@ -144,8 +144,8 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         displayGroup.add(displayModeRow);
 
         const panelWindowRow = new Adw.ComboRow({
-            title: 'Panel Reflects',
-            subtitle: 'Choose which quota the panel percentage follows',
+            title: _('Panel Reflects'),
+            subtitle: _('Choose which quota the panel percentage follows'),
         });
 
         const panelWindowModel = new Gtk.StringList();
@@ -170,8 +170,8 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         displayGroup.add(panelWindowRow);
 
         const usageDisplayRow = new Adw.ComboRow({
-            title: 'Usage Values',
-            subtitle: 'Show consumed usage or remaining allowance',
+            title: _('Usage Values'),
+            subtitle: _('Show consumed usage or remaining allowance'),
         });
 
         const usageDisplayModel = new Gtk.StringList();
@@ -190,8 +190,8 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         displayGroup.add(usageDisplayRow);
 
         const iconStyleRow = new Adw.ComboRow({
-            title: 'Icon Style',
-            subtitle: 'Use a color or monochrome icon in the panel',
+            title: _('Icon Style'),
+            subtitle: _('Use a color or monochrome icon in the panel'),
         });
 
         const iconStyleModel = new Gtk.StringList();
@@ -210,8 +210,8 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         displayGroup.add(iconStyleRow);
 
         const showIconRow = new Adw.SwitchRow({
-            title: 'Show Icon',
-            subtitle: 'Display the extension icon in the top bar',
+            title: _('Show Icon'),
+            subtitle: _('Display the extension icon in the top bar'),
         });
         settings.bind(
             'show-icon',
@@ -222,14 +222,14 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         displayGroup.add(showIconRow);
 
         const menuGroup = new Adw.PreferencesGroup({
-            title: 'Menu',
-            description: 'Configure what the dropdown menu shows',
+            title: _('Menu'),
+            description: _('Configure what the dropdown menu shows'),
         });
         page.add(menuGroup);
 
         const additionalLimitsRow = new Adw.SwitchRow({
-            title: 'Show Additional Limits',
-            subtitle: 'Display model-specific limits (e.g. GPT-5.3-Codex-Spark, Claude Sonnet) in the menu',
+            title: _('Show Additional Limits'),
+            subtitle: _('Display model-specific limits (e.g. GPT-5.3-Codex-Spark, Claude Sonnet) in the menu'),
         });
         settings.bind(
             'show-additional-limits',
@@ -240,14 +240,14 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         menuGroup.add(additionalLimitsRow);
 
         const notificationsGroup = new Adw.PreferencesGroup({
-            title: 'Notifications',
-            description: 'Desktop notifications on this PC only - no external services',
+            title: _('Notifications'),
+            description: _('Desktop notifications on this PC only - no external services'),
         });
         page.add(notificationsGroup);
 
         const notifyResetRow = new Adw.SwitchRow({
-            title: 'Notify on Reset',
-            subtitle: 'Desktop notification when a weekly or monthly quota resets, including resets missed while you were away',
+            title: _('Notify on Reset'),
+            subtitle: _('Desktop notification when a weekly or monthly quota resets, including resets missed while you were away'),
         });
         settings.bind(
             'notify-on-reset',
@@ -258,14 +258,14 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         notificationsGroup.add(notifyResetRow);
 
         const mistralGroup = new Adw.PreferencesGroup({
-            title: 'Mistral',
-            description: 'Mistral allowances are only visible in the Mistral console (browser session)',
+            title: _('Mistral'),
+            description: _('Mistral allowances are only visible in the Mistral console (browser session)'),
         });
         page.add(mistralGroup);
 
         const firefoxRow = new Adw.SwitchRow({
-            title: 'Fetch from Firefox session',
-            subtitle: 'Reads your admin.mistral.ai session cookie from Firefox (in memory only - never stored)',
+            title: _('Fetch from Firefox session'),
+            subtitle: _('Reads your admin.mistral.ai session cookie from Firefox (in memory only - never stored)'),
         });
         settings.bind(
             'mistral-firefox-enabled',
@@ -276,7 +276,7 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         mistralGroup.add(firefoxRow);
 
         const mistralHint = new Gtk.Label({
-            label: 'Sign in to admin.mistral.ai in Firefox once and the extension reads the page directly. Allowances reset on the first day of each month. Nothing is stored - never credentials, never cookies.',
+            label: _('Sign in to admin.mistral.ai in Firefox once and the extension reads the page directly. Allowances reset on the first day of each month. Nothing is stored - never credentials, never cookies.'),
             xalign: 0,
             css_classes: ['dim-label', 'caption'],
             margin_start: 12,
@@ -286,14 +286,14 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         mistralGroup.add(mistralHint);
 
         const claudeGroup = new Adw.PreferencesGroup({
-            title: 'Claude',
-            description: 'Uses Claude Code OAuth (~/.claude/.credentials.json) when signed in, or your Firefox claude.ai session (opt-in)',
+            title: _('Claude'),
+            description: _('Uses Claude Code OAuth (~/.claude/.credentials.json) when signed in, or your Firefox claude.ai session (opt-in)'),
         });
         page.add(claudeGroup);
 
         const claudeFirefoxRow = new Adw.SwitchRow({
-            title: 'Fetch from Firefox session',
-            subtitle: 'Reads your claude.ai session cookie from Firefox when OAuth is unavailable (in memory only - never stored)',
+            title: _('Fetch from Firefox session'),
+            subtitle: _('Reads your claude.ai session cookie from Firefox when OAuth is unavailable (in memory only - never stored)'),
         });
         settings.bind(
             'claude-firefox-enabled',
@@ -304,7 +304,7 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         claudeGroup.add(claudeFirefoxRow);
 
         const claudeHint = new Gtk.Label({
-            label: 'Sign in with Claude Code (claude auth login) or sign in to claude.ai in Firefox once and enable this toggle. Nothing is stored - never credentials, never cookies.',
+            label: _('Sign in with Claude Code (claude auth login) or sign in to claude.ai in Firefox once and enable this toggle. Nothing is stored - never credentials, never cookies.'),
             xalign: 0,
             css_classes: ['dim-label', 'caption'],
             margin_start: 12,
@@ -314,13 +314,13 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         claudeGroup.add(claudeHint);
 
         const networkGroup = new Adw.PreferencesGroup({
-            title: 'Network',
-            description: 'Configure network settings',
+            title: _('Network'),
+            description: _('Configure network settings'),
         });
         page.add(networkGroup);
 
         const proxyRow = new Adw.EntryRow({
-            title: 'Proxy URL',
+            title: _('Proxy URL'),
             show_apply_button: true,
         });
         proxyRow.set_text(settings.get_string('proxy-url'));
@@ -330,7 +330,7 @@ export default class CodexUsagePreferences extends ExtensionPreferences {
         networkGroup.add(proxyRow);
 
         const proxyHint = new Gtk.Label({
-            label: 'Example: http://localhost:11809 (leave empty for no proxy)',
+            label: _('Example: http://localhost:11809 (leave empty for no proxy)'),
             xalign: 0,
             css_classes: ['dim-label', 'caption'],
             margin_start: 12,

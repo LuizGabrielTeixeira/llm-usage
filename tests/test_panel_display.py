@@ -73,6 +73,7 @@ class PanelDisplayTests(unittest.TestCase):
         end = source.index('        displayGroup.add(displayModeRow);', start)
         code = source[start:end]
         self._run_js(r'''
+        const _ = value => value;
         const modes = ['ring', 'text', 'bar', 'both', 'ring-only'];
         const Gtk = {StringList: class extends Array {
             append(value) { this.push(value); }

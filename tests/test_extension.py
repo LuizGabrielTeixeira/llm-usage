@@ -549,5 +549,70 @@ class AntigravityRefreshTests(unittest.TestCase):
         self.assertIn("!includeAntigravity && !this._autoRefreshAgy()", source)
 
 
+class TranslationsTests(unittest.TestCase):
+    """The gettext contract, checked without needing xgettext installed."""
+
+    def setUp(self):
+        self.metadata = json.loads((ROOT / 'metadata.json').read_text(encoding='utf-8'))
+        self.potfiles = [
+            line.strip() for line in
+            (ROOT / 'po' / 'POTFILES.in').read_text(encoding='utf-8').splitlines()
+            if line.strip() and not line.startswith('#')
+        ]
+
+    def test_domain_is_declared(self):
+        self.assertEqual(self.metadata.get('gettext-domain'), 'llm-usage')
+
+    def test_every_translatable_file_is_listed(self):
+        for relpath in self.potfiles:
+            self.assertTrue((ROOT / relpath).is_file(), f'POTFILES.in lists {relpath}')
+        carriers = {
+            name for name in ('extension.js', 'prefs.js')
+            if "_('" in (ROOT / name).read_text(encoding='utf-8')
+        }
+        self.assertEqual(carriers, set(self.potfiles),
+                         'POTFILES.in and the _() call sites disagree')
+
+    def test_translation_calls_use_plain_literals(self):
+        # A template literal cannot be extracted by xgettext, silently.
+        for relpath in self.potfiles:
+            text = (ROOT / relpath).read_text(encoding='utf-8')
+            self.assertNotRegex(text, r'_\(`',
+                                f'{relpath} passes a template literal to gettext')
+
+    def test_literals_are_not_empty(self):
+        for relpath in self.potfiles:
+            text = (ROOT / relpath).read_text(encoding='utf-8')
+            self.assertNotIn("_('')", text, f'{relpath} has an empty msgid')
+
+
+class ReleasePackagingTests(unittest.TestCase):
+    """The bundle must carry every runtime module, not a hand-kept subset."""
+
+    def test_staged_tree_matches_the_checkout(self):
+        bash = shutil.which('bash')
+        if bash is None:
+            self.skipTest('bash not available')
+        with tempfile.TemporaryDirectory() as target:
+            result = subprocess.run(
+                [bash, 'pack', '--stage-only', target],
+                cwd=ROOT, capture_output=True, text=True, timeout=120,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            staged = {path.relative_to(target).as_posix()
+                      for path in Path(target).rglob('*') if path.is_file()}
+
+        for module in (ROOT / 'lib').glob('*.js'):
+            self.assertIn(f'lib/{module.name}', staged, 'every lib module ships')
+        for helper in (ROOT / 'tools').glob('*.py'):
+            self.assertIn(f'tools/{helper.name}', staged, 'every browser helper ships')
+        for required in ('metadata.json', 'extension.js', 'prefs.js',
+                         'stylesheet.css', 'LICENSE'):
+            self.assertIn(required, staged)
+        self.assertTrue(any(name.startswith('icons/') for name in staged))
+        self.assertFalse(any(name.startswith(('tests/', 'contrib/', 'private/'))
+                             for name in staged), 'developer files stay out')
+
+
 if __name__ == '__main__':
     unittest.main()

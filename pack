@@ -1,16 +1,59 @@
 #!/usr/bin/env bash
-# Stage only release files, even when building from a developer checkout.
+# Stage the release files, then let gnome-extensions write the bundle.
+#
+#   ./pack                     # dist/<uuid>.shell-extension.zip
+#   ./pack /tmp/out            # bundle elsewhere
+#   ./pack --stage-only /tmp/s # unpacked tree, for CI and review
+#
+# Only runtime files are staged: tests, contrib/, private/ and the git metadata
+# never reach the zip.
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
+
+stage_only=''
+if [[ "${1:-}" == '--stage-only' ]]; then
+    stage_only=${2:?usage: pack [--stage-only DIR] [OUT_DIR]}
+    shift 2
+fi
 out_dir=${1:-dist}
-mkdir -p -- "$out_dir"
+
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
-mkdir -p "$stage"/{lib,schemas,icons,tools}
+
+mkdir -p -- "$stage"/{lib,schemas,icons,tools}
 cp metadata.json extension.js prefs.js stylesheet.css LICENSE "$stage/"
 cp schemas/*.gschema.xml "$stage/schemas/"
-cp lib/{agySource,claudeSource,codexSource,contract,coordinator,copilotSource,mistralSource,resetNotifications}.js "$stage/lib/"
-cp icons/{antigravity.png,claude.svg,codex.svg,copilot.svg,llm-usage.png,mistral.svg} "$stage/icons/"
-cp tools/{claude_web,firefox_cookies,mistral_web}.py "$stage/tools/"
-gnome-extensions pack --force --out-dir="$out_dir" --extra-source=lib \
-    --extra-source=tools --extra-source=icons --extra-source=LICENSE "$stage"
+cp lib/*.js "$stage/lib/"
+cp icons/*.svg icons/*.png "$stage/icons/"
+cp tools/*.py "$stage/tools/"
+
+# gnome-extensions pack ships the XML only, and an installed extension reads
+# the compiled schema from its own directory: compile it here so a plain
+# `gnome-extensions install` of the zip works without extra steps.
+if command -v glib-compile-schemas >/dev/null 2>&1; then
+    glib-compile-schemas --strict "$stage/schemas"
+fi
+
+# Translations are optional: without gettext installed the source strings stay.
+if [[ -d po ]] && command -v msgfmt >/dev/null 2>&1; then
+    for po in po/*.po; do
+        [[ -e "$po" ]] || continue
+        lang=$(basename -- "$po" .po)
+        mkdir -p -- "$stage/locale/$lang/LC_MESSAGES"
+        msgfmt --check --output-file "$stage/locale/$lang/LC_MESSAGES/llm-usage.mo" "$po"
+    done
+fi
+
+if [[ -n "$stage_only" ]]; then
+    mkdir -p -- "$stage_only"
+    cp -a -- "$stage/." "$stage_only/"
+    echo "Staged runtime files in $stage_only"
+    exit 0
+fi
+
+extra_sources=(--extra-source=lib --extra-source=tools --extra-source=icons
+    --extra-source=LICENSE)
+[[ -d "$stage/locale" ]] && extra_sources+=(--extra-source=locale)
+
+mkdir -p -- "$out_dir"
+gnome-extensions pack --force --out-dir="$out_dir" "${extra_sources[@]}" "$stage"

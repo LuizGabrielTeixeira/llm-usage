@@ -60,15 +60,17 @@ Supported for the automatic fetch: native/Flatpak/Snap Firefox, Zen and LibreWol
 
 ## Requirements
 
-- GNOME Shell **46–50**
+- GNOME Shell **46–50** — developed and tested on 50.1; 46–49 are declared from the APIs used, not from a per-version run. CI cannot prove a Shell version, so treat a local check as the last word.
 - `python3` (only for the opt-in Mistral/Claude Firefox fetches; stdlib only, no pip packages)
 - Per provider: `codex`, `claude`, `agy` and/or `gh` CLIs signed in (all optional — each provider can be toggled off in preferences)
 
 ## Install
 
-Run `./install` from the checkout. It builds a ZIP and installs it for the current user with `gnome-extensions install --force`. At your next GNOME login, enable **LLM Usage** in Extensions. You choose when to end the current session.
+Run `./install` from the checkout. It builds the ZIP, unpacks it next to the other extensions, compiles the settings schema and swaps the directory with a rename, keeping the previous tree in `~/.local/share/llm-usage-backup-<timestamp>`. The running Shell keeps the module it already loaded, so the new code starts at your next login — `./install` never ends your session.
 
-To build the distributable on its own, run `./pack`. The ZIP appears in `dist/`. The build stages the runtime modules, provider icons, browser helpers, schema and license. Repository metadata, screenshots, tests, private files and the optional T3 bridge stay outside the ZIP.
+Installing the ZIP directly also works: `gnome-extensions install --force dist/*.shell-extension.zip` compiles the schema itself. Enable **LLM Usage** in Extensions; if it was already enabled it stays enabled.
+
+To build the distributable on its own, run `./pack` (add `--stage-only DIR` for the unpacked runtime tree CI inspects). The ZIP appears in `dist/`. The build stages the runtime modules, provider icons, browser helpers, schema and license. Repository metadata, screenshots, tests, private files and the optional T3 bridge stay outside the ZIP.
 
 ## Use your subscriptions in T3 Code (optional)
 
@@ -116,6 +118,20 @@ gjs -m tools/validate-sources.js           # real one-shot fetch of all enabled 
 
 Install Gitleaks v8, then run `git config --local core.hooksPath .githooks` in your clone. The pre-push hook checks the outgoing commit history for common credential patterns, browser databases, private configuration and generated bundles. Findings are redacted. Review the diff and any new images or binary files as well.
 
+## Translations
+
+Panel and preferences strings go through `gettext`, with the `llm-usage` domain declared in `metadata.json`. `po/POTFILES.in` lists the files that carry translatable strings.
+
+To add a language, install gettext and run:
+
+```bash
+xgettext --from-code=UTF-8 --keyword=_ --output=po/llm-usage.pot $(cat po/POTFILES.in)
+cp po/llm-usage.pot po/pt_PT.po      # translate the msgstr lines
+./pack   # msgfmt compiles locale/<lang>/LC_MESSAGES/llm-usage.mo
+```
+
+`./pack` compiles every `po/*.po` when `msgfmt` is available and skips translations otherwise, so a checkout without gettext still builds and stays in English. Provider window names (`Gemini Models — weekly`, `5-Hour`) and the advice strings emitted by `lib/` sources are data and stay English on purpose.
+
 ## Icons
 
 Place `icons/<provider>.svg` or `icons/<provider>.png` (`codex`, `antigravity`, `copilot`, `mistral`, `claude`) to override the panel icon per provider — there is no extension-level fallback, so a provider without an icon simply shows no icon. Transparent PNG at 32px or a normal SVG works best; see `icons/README.md`.
@@ -160,4 +176,4 @@ Click the indicator for the full breakdown — one menu per provider — or pick
 - Fork chain: [Haletran/claude-usage-extension](https://github.com/Haletran/claude-usage-extension) → [kevinpita/codex-usage-extension](https://github.com/kevinpita/codex-usage-extension) → **llm-usage**.
 - Menu/UX inspiration: [ClaudeCodeUsage](https://github.com/dvdstelt/claude-code-usage) (GPL — used as inspiration only; no code or assets copied).
 
-**Not affiliated** with OpenAI, Google, GitHub, Mistral or Anthropic. Provider names and icons are trademarks of their respective owners; the bundled icons are simple placeholders — replace them with your own if you plan to redistribute.
+**Not affiliated** with OpenAI, Google, GitHub, Mistral or Anthropic. Provider names and the bundled icons are trademarks of their respective owners; the icons are minimal marks used only to identify each provider in the panel, with no affiliation claim. Replace them if a distribution requires different assets.

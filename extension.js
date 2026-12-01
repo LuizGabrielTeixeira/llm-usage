@@ -11,7 +11,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
-import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {
     STATUS,
@@ -456,11 +456,11 @@ const UsageIndicator = GObject.registerClass(
                 y_align: Clutter.ActorAlign.CENTER,
             });
             this._title = new St.Label({
-                text: 'LLM Usage',
+                text: _('LLM Usage'),
                 style_class: 'codex-title',
             });
             this._subtitle = new St.Label({
-                text: 'AI subscription usage',
+                text: _('AI subscription usage'),
                 style_class: 'codex-subtitle',
             });
             who.add_child(this._title);
@@ -469,7 +469,7 @@ const UsageIndicator = GObject.registerClass(
             root.add_child(header);
 
             root.add_child(new St.Label({
-                text: 'USAGE LIMITS',
+                text: _('USAGE LIMITS'),
                 style_class: 'codex-section-label',
             }));
             this._limitsBox = new St.BoxLayout({vertical: true});
@@ -477,7 +477,7 @@ const UsageIndicator = GObject.registerClass(
 
             this._resetsSection = new St.BoxLayout({vertical: true});
             this._resetsSection.add_child(new St.Label({
-                text: 'PENDING RESETS',
+                text: _('PENDING RESETS'),
                 style_class: 'codex-section-label',
             }));
             this._resetList = new St.BoxLayout({
@@ -505,7 +505,7 @@ const UsageIndicator = GObject.registerClass(
             this._actions = actions;
 
             this._usageButton = new St.Button({
-                label: 'Usage page',
+                label: _('Usage page'),
                 style_class: 'codex-button codex-button-primary',
                 x_expand: true,
                 can_focus: true,
@@ -524,7 +524,7 @@ const UsageIndicator = GObject.registerClass(
 
             const footer = new St.BoxLayout({style_class: 'codex-footer'});
             this._lastUpdatedLabel = new St.Label({
-                text: 'Loading...',
+                text: _('Loading...'),
                 style_class: 'codex-updated',
                 x_expand: true,
                 y_align: Clutter.ActorAlign.CENTER,
@@ -532,7 +532,7 @@ const UsageIndicator = GObject.registerClass(
             footer.add_child(this._lastUpdatedLabel);
 
             const settingsButton = new St.Button({
-                label: 'Settings',
+                label: _('Settings'),
                 style_class: 'codex-footer-button',
                 can_focus: true,
                 reactive: true,
@@ -545,7 +545,7 @@ const UsageIndicator = GObject.registerClass(
             footer.add_child(settingsButton);
 
             const refreshButton = new St.Button({
-                label: 'Refresh',
+                label: _('Refresh'),
                 style_class: 'codex-footer-button',
                 can_focus: true,
                 reactive: true,
@@ -587,7 +587,7 @@ const UsageIndicator = GObject.registerClass(
             const meta = PROVIDER_BY_ID.get(favorite) ?? {label: 'AI'};
 
             this._title.text = `${meta.label} Usage`;
-            this._subtitle.text = 'AI subscription usage';
+            this._subtitle.text = _('AI subscription usage');
             this._usageButton.visible = !!PROVIDER_USAGE_URLS[favorite];
             this._actions.visible = this._usageButton.visible;
 
@@ -600,7 +600,7 @@ const UsageIndicator = GObject.registerClass(
 
             if (!snap || snap.status === STATUS.LOADING) {
                 this._limitsBox.add_child(new St.Label({
-                    text: 'loading...',
+                    text: _('loading...'),
                     style_class: 'codex-caption',
                 }));
                 if (isCodex)
@@ -609,7 +609,7 @@ const UsageIndicator = GObject.registerClass(
             }
 
             if (snap.status !== STATUS.OK) {
-                this._error.text = snap.error?.message ?? 'No data';
+                this._error.text = snap.error?.message ?? _('No data');
                 this._error.visible = true;
                 if (snap.error?.advice) {
                     this._advice.text = snap.error.advice;
@@ -672,12 +672,12 @@ const UsageIndicator = GObject.registerClass(
             }
 
             if (win.unlimited) {
-                meter.setMuted('unlimited');
+                meter.setMuted(_('unlimited'));
                 return;
             }
 
             if (win.usedPercent === null || win.usedPercent === undefined) {
-                meter.setMuted('unknown');
+                meter.setMuted(_('unknown'));
                 return;
             }
 
@@ -719,7 +719,7 @@ const UsageIndicator = GObject.registerClass(
         _updateResetSummary(snap) {
             const resetCredits = snap.extras?.resetCredits ?? 0;
             if (!resetCredits) {
-                this._setResetListEmpty('none banked');
+                this._setResetListEmpty(_('none banked'));
                 return;
             }
 
@@ -838,7 +838,7 @@ const UsageIndicator = GObject.registerClass(
             const favorite = this._favoriteProviderId();
             const checked = favorite ? this._checkedAt.get(favorite) : null;
             if (!checked) {
-                this._lastUpdatedLabel.text = 'Loading...';
+                this._lastUpdatedLabel.text = _('Loading...');
                 return;
             }
             this._lastUpdatedLabel.text =

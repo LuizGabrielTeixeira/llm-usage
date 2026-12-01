@@ -1,16 +1,87 @@
 #!/usr/bin/env bash
+# Install the released bundle for the current user without ending the session.
+#
+# The previous installation is moved aside (never updated in place), so files a
+# old `cp -r` left behind - private notes, tests, a stray .git - cannot survive
+# into the new tree. The swap is a rename inside the extensions directory, so
+# the running Shell keeps its loaded module and only picks the new one up after
+# the next login.
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-extensions_dir="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions"
-if [[ "$PWD" -ef "$extensions_dir/llm-usage@LuizGabrielTeixeira" ]]; then
-    echo "Run install from a separate checkout." >&2
+
+uuid=$(sed -n 's/.*"uuid": *"\([^"]*\)".*/\1/p' metadata.json)
+if [[ -z "$uuid" ]]; then
+    echo 'metadata.json has no uuid' >&2
     exit 1
 fi
-# GNOME moves the unpacked bundle from its cache into the extensions directory.
-# Keep both on the same filesystem, including for custom XDG_DATA_HOME setups.
+
+data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
+extensions_dir="$data_dir/gnome-shell/extensions"
+target="$extensions_dir/$uuid"
+
+if [[ -e "$target" && "$PWD" -ef "$target" ]]; then
+    echo 'Run install from a separate checkout.' >&2
+    exit 1
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+./pack "$work/dist"
+
 mkdir -p -- "$extensions_dir"
-build=$(mktemp -d -- "$extensions_dir/.llm-usage-install.XXXXXX")
-trap 'rm -rf -- "$build"' EXIT
-./pack "$build"
-XDG_CACHE_HOME="$build/cache" gnome-extensions install --force "$build"/*.shell-extension.zip
-echo "Installed LLM Usage. At your next GNOME login, enable it in Extensions."
+staging="$extensions_dir/.$uuid.new.$$"
+rm -rf -- "$staging"
+mkdir -p -- "$staging"
+if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$work"/dist/*.shell-extension.zip -d "$staging"
+else
+    python3 -m zipfile --extract "$work"/dist/*.shell-extension.zip "$staging"
+fi
+
+if [[ ! -d "$staging/schemas" ]]; then
+    echo 'bundle is missing schemas/' >&2
+    rm -rf -- "$staging"
+    exit 1
+fi
+# gnome-extensions pack ships the XML only; getSettings() reads the compiled
+# schema from the extension directory, so compile it before the swap.
+if ! command -v glib-compile-schemas >/dev/null 2>&1; then
+    echo 'glib-compile-schemas is required (libglib2.0-bin on Debian/Ubuntu)' >&2
+    rm -rf -- "$staging"
+    exit 1
+fi
+glib-compile-schemas --strict "$staging/schemas"
+
+for required in metadata.json extension.js prefs.js lib/contract.js \
+                schemas/gschemas.compiled; do
+    if [[ ! -f "$staging/$required" ]]; then
+        echo "bundle is missing $required" >&2
+        rm -rf -- "$staging"
+        exit 1
+    fi
+done
+if [[ -e "$staging/tests" || -e "$staging/private" || -e "$staging/contrib" ]]; then
+    echo 'bundle contains developer files' >&2
+    rm -rf -- "$staging"
+    exit 1
+fi
+
+backup=''
+if [[ -e "$target" ]]; then
+    backup="$data_dir/llm-usage-backup-$(date +%Y%m%d-%H%M%S)"
+    mv -- "$target" "$backup"
+fi
+
+if ! mv -- "$staging" "$target"; then
+    [[ -n "$backup" ]] && mv -- "$backup" "$target"
+    echo 'install failed; the previous version was restored' >&2
+    exit 1
+fi
+
+echo "Installed $uuid in $target"
+if [[ -n "$backup" ]]; then
+    echo "Previous tree kept at $backup"
+fi
+if gnome-extensions info "$uuid" 2>/dev/null | grep -q '^  State: ACTIVE'; then
+    echo 'This session keeps running the copy it already loaded; the new code starts at your next login.'
+fi

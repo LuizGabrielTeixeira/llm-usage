@@ -10,5 +10,6 @@
     "50"
   ],
   "settings-schema": "org.gnome.shell.extensions.llm-usage",
+  "gettext-domain": "llm-usage",
   "url": "https://github.com/LuizGabrielTeixeira/llm-usage"
 }

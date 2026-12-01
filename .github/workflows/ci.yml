@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install the interpreters the suite needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gjs libglib2.0-bin python3
+
+      - name: Refuse to run a suite that would silently skip
+        run: |
+          command -v gjs
+          command -v glib-compile-schemas
+          command -v python3
+
+      - name: Compile the settings schema
+        run: glib-compile-schemas --strict schemas
+
+      - name: Run the test suite
+        env:
+          # Keep gjs on the system libraries, never on a toolchain path.
+          LD_LIBRARY_PATH: ''
+        run: python3 -m unittest discover -s tests -v
+
+  bundle:
+    # gnome-extensions only ships with gnome-shell, so the bundle check lives in
+    # its own job: a heavy package never delays feedback on the suite above.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install the packaging tool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gnome-shell
+
+      - name: Build the bundle and inspect it
+        run: |
+          ./pack "$RUNNER_TEMP/dist"
+          archive=$(ls "$RUNNER_TEMP"/dist/*.shell-extension.zip)
+          unzip -l "$archive"
+          for required in metadata.json extension.js prefs.js \
+                           lib/contract.js tools/mistral_web.py; do
+              unzip -l "$archive" | grep -q " $required$"
+          done
+          if unzip -l "$archive" | grep -Eq ' (tests|contrib|private)/'; then
+              echo 'developer files leaked into the bundle' >&2
+              exit 1
+          fi
+
+      - name: Install the bundle the way a user would
+        run: |
+          mkdir -p "$RUNNER_TEMP/data" "$RUNNER_TEMP/cache"
+          XDG_DATA_HOME="$RUNNER_TEMP/data" XDG_CACHE_HOME="$RUNNER_TEMP/cache" \
+              gnome-extensions install --force "$RUNNER_TEMP"/dist/*.shell-extension.zip
+          test -f "$RUNNER_TEMP/data/gnome-shell/extensions/llm-usage@LuizGabrielTeixeira/schemas/gschemas.compiled"
+          test -f "$RUNNER_TEMP/data/gnome-shell/extensions/llm-usage@LuizGabrielTeixeira/lib/contract.js"

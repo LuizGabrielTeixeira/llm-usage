@@ -8,3 +8,4 @@ __pycache__/
 *.shell-extension.zip
 .env
 .env.*
+*.mo
